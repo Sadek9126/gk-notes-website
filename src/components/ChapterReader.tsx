@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { List, Printer, Type } from "lucide-react";
 import type { TocItem } from "@/lib/notes";
+import { MermaidDiagram } from "./MermaidDiagram";
 
 type FontSize = "sm" | "md" | "lg";
 
@@ -11,6 +12,49 @@ const FONT_CLASS: Record<FontSize, string> = {
   md: "text-base sm:text-[17px]",
   lg: "text-lg sm:text-[19px]",
 };
+
+type ContentPart =
+  | { type: "html"; value: string }
+  | { type: "mermaid"; value: string };
+
+function decodeCodeEntities(str: string): string {
+  return str
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) =>
+      String.fromCodePoint(parseInt(hex, 16))
+    )
+    .replace(/&#(\d+);/g, (_m, dec: string) =>
+      String.fromCodePoint(parseInt(dec, 10))
+    )
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+function splitMermaidBlocks(html: string): ContentPart[] {
+  const regex = /<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/gi;
+  const parts: ContentPart[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(html)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ type: "html", value: html.slice(lastIndex, match.index) });
+    }
+    parts.push({
+      type: "mermaid",
+      value: decodeCodeEntities(match[1]).trim(),
+    });
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < html.length) {
+    parts.push({ type: "html", value: html.slice(lastIndex) });
+  }
+
+  return parts;
+}
 
 interface ChapterReaderProps {
   contentHtml: string;
@@ -23,7 +67,8 @@ export function ChapterReader({ contentHtml, toc }: ChapterReaderProps) {
   const [activeId, setActiveId] = useState<string>(toc[0]?.id ?? "");
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
-  const articleRef = useRef<HTMLElement>(null);
+
+  const parts = useMemo(() => splitMermaidBlocks(contentHtml), [contentHtml]);
 
   useEffect(() => {
     const saved = localStorage.getItem("gk-font-size") as FontSize | null;
@@ -43,77 +88,6 @@ export function ChapterReader({ contentHtml, toc }: ChapterReaderProps) {
     });
     return () => observer.disconnect();
   }, []);
-
-  // Render Mermaid code blocks inside the article as responsive SVGs
-  useEffect(() => {
-    const container = articleRef.current;
-    if (!container) return;
-
-    const codeBlocks = Array.from(
-      container.querySelectorAll<HTMLElement>("pre > code.language-mermaid")
-    );
-    const existingDiagrams = Array.from(
-      container.querySelectorAll<HTMLElement>("[data-mermaid-source]")
-    );
-
-    if (codeBlocks.length === 0 && existingDiagrams.length === 0) return;
-
-    let cancelled = false;
-
-    (async () => {
-      const mermaid = (await import("mermaid")).default;
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: isDark ? "dark" : "default",
-        securityLevel: "loose",
-        fontFamily: "inherit",
-      });
-
-      // First-time conversion from <pre><code class="language-mermaid">
-      for (let i = 0; i < codeBlocks.length; i++) {
-        if (cancelled) return;
-        const codeEl = codeBlocks[i];
-        const preEl = codeEl.parentElement;
-        if (!preEl) continue;
-
-        const source = codeEl.textContent ?? "";
-        const wrapper = document.createElement("div");
-        wrapper.className = "mermaid-diagram";
-        wrapper.setAttribute("data-mermaid-source", source);
-
-        try {
-          const id = `mermaid-svg-${Date.now()}-${i}`;
-          const { svg } = await mermaid.render(id, source);
-          if (cancelled) return;
-          wrapper.innerHTML = svg;
-          preEl.replaceWith(wrapper);
-        } catch {
-          // Leave raw code block if diagram syntax fails to parse
-        }
-      }
-
-      // Re-render already-converted diagrams when dark/light mode toggles
-      for (let i = 0; i < existingDiagrams.length; i++) {
-        if (cancelled) return;
-        const wrapper = existingDiagrams[i];
-        const source = wrapper.getAttribute("data-mermaid-source") ?? "";
-        if (!source) continue;
-
-        try {
-          const id = `mermaid-svg-rerender-${Date.now()}-${i}`;
-          const { svg } = await mermaid.render(id, source);
-          if (cancelled) return;
-          wrapper.innerHTML = svg;
-        } catch {
-          // Keep previous SVG on failure
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [contentHtml, isDark]);
 
   const changeFontSize = (size: FontSize) => {
     setFontSize(size);
@@ -241,11 +215,22 @@ export function ChapterReader({ contentHtml, toc }: ChapterReaderProps) {
 
       {/* Main Content + Sticky Desktop TOC */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px]">
-        <article
-          ref={articleRef}
-          className={`note-content ${FONT_CLASS[fontSize]}`}
-          dangerouslySetInnerHTML={{ __html: contentHtml }}
-        />
+        <article className={`note-content ${FONT_CLASS[fontSize]}`}>
+          {parts.map((part, idx) =>
+            part.type === "mermaid" ? (
+              <MermaidDiagram
+                key={`mermaid-${idx}`}
+                chart={part.value}
+                isDark={isDark}
+              />
+            ) : (
+              <div
+                key={`html-${idx}`}
+                dangerouslySetInnerHTML={{ __html: part.value }}
+              />
+            )
+          )}
+        </article>
 
         {toc.length > 0 && (
           <aside className="no-print hidden lg:block">
