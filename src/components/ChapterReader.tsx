@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { List, Printer, Type } from "lucide-react";
 import type { TocItem } from "@/lib/notes";
 
@@ -22,13 +22,98 @@ export function ChapterReader({ contentHtml, toc }: ChapterReaderProps) {
   const [progress, setProgress] = useState(0);
   const [activeId, setActiveId] = useState<string>(toc[0]?.id ?? "");
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("gk-font-size") as FontSize | null;
     if (saved === "sm" || saved === "md" || saved === "lg") {
       setFontSize(saved);
     }
+
+    const updateDark = () => {
+      setIsDark(document.documentElement.classList.contains("dark"));
+    };
+    updateDark();
+
+    const observer = new MutationObserver(updateDark);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
   }, []);
+
+  // Render Mermaid code blocks inside the article as responsive SVGs
+  useEffect(() => {
+    const container = articleRef.current;
+    if (!container) return;
+
+    const codeBlocks = Array.from(
+      container.querySelectorAll<HTMLElement>("pre > code.language-mermaid")
+    );
+    const existingDiagrams = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-mermaid-source]")
+    );
+
+    if (codeBlocks.length === 0 && existingDiagrams.length === 0) return;
+
+    let cancelled = false;
+
+    (async () => {
+      const mermaid = (await import("mermaid")).default;
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: isDark ? "dark" : "default",
+        securityLevel: "loose",
+        fontFamily: "inherit",
+      });
+
+      // First-time conversion from <pre><code class="language-mermaid">
+      for (let i = 0; i < codeBlocks.length; i++) {
+        if (cancelled) return;
+        const codeEl = codeBlocks[i];
+        const preEl = codeEl.parentElement;
+        if (!preEl) continue;
+
+        const source = codeEl.textContent ?? "";
+        const wrapper = document.createElement("div");
+        wrapper.className = "mermaid-diagram";
+        wrapper.setAttribute("data-mermaid-source", source);
+
+        try {
+          const id = `mermaid-svg-${Date.now()}-${i}`;
+          const { svg } = await mermaid.render(id, source);
+          if (cancelled) return;
+          wrapper.innerHTML = svg;
+          preEl.replaceWith(wrapper);
+        } catch {
+          // Leave raw code block if diagram syntax fails to parse
+        }
+      }
+
+      // Re-render already-converted diagrams when dark/light mode toggles
+      for (let i = 0; i < existingDiagrams.length; i++) {
+        if (cancelled) return;
+        const wrapper = existingDiagrams[i];
+        const source = wrapper.getAttribute("data-mermaid-source") ?? "";
+        if (!source) continue;
+
+        try {
+          const id = `mermaid-svg-rerender-${Date.now()}-${i}`;
+          const { svg } = await mermaid.render(id, source);
+          if (cancelled) return;
+          wrapper.innerHTML = svg;
+        } catch {
+          // Keep previous SVG on failure
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [contentHtml, isDark]);
 
   const changeFontSize = (size: FontSize) => {
     setFontSize(size);
@@ -157,6 +242,7 @@ export function ChapterReader({ contentHtml, toc }: ChapterReaderProps) {
       {/* Main Content + Sticky Desktop TOC */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_240px]">
         <article
+          ref={articleRef}
           className={`note-content ${FONT_CLASS[fontSize]}`}
           dangerouslySetInnerHTML={{ __html: contentHtml }}
         />

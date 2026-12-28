@@ -45,6 +45,22 @@ function estimateReadingTime(markdown: string): number {
   return Math.max(1, Math.ceil(words / 200));
 }
 
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) =>
+      String.fromCodePoint(parseInt(hex, 16))
+    )
+    .replace(/&#(\d+);/g, (_m, dec: string) =>
+      String.fromCodePoint(parseInt(dec, 10))
+    )
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
 function enhanceHtml(rawHtml: string): { html: string; toc: TocItem[] } {
   const toc: TocItem[] = [];
   const usedIds = new Map<string, number>();
@@ -54,7 +70,7 @@ function enhanceHtml(rawHtml: string): { html: string; toc: TocItem[] } {
     /<(h[23])>([\s\S]*?)<\/\1>/gi,
     (_match, tag: string, inner: string) => {
       const level = Number(tag[1]) as 2 | 3;
-      const plainText = inner.replace(/<[^>]+>/g, "").trim();
+      const plainText = decodeHtmlEntities(inner.replace(/<[^>]+>/g, "").trim());
       let baseId = slugifyHeading(plainText) || "section";
       const count = usedIds.get(baseId) ?? 0;
       usedIds.set(baseId, count + 1);
