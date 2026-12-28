@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
+  }
+}
+
+/* Note Prose Styling */
+.note-content {
+  line-height: 1.75;
+}
+
+.note-content h2 {
+  @apply mt-9 mb-3 border-b border-slate-200 pb-2 text-xl font-bold tracking-tight text-slate-900 dark:border-slate-800 dark:text-slate-50 sm:text-2xl;
+}
+
+.note-content h3 {
+  @apply mt-6 mb-2 text-lg font-semibold text-slate-800 dark:text-slate-100;
+}
+
+.note-content p {
+  @apply my-3.5 text-slate-700 dark:text-slate-300;
+}
+
+.note-content ul {
+  @apply my-3.5 list-disc space-y-2 pl-6 text-slate-700 dark:text-slate-300;
+}
+
+.note-content ol {
+  @apply my-3.5 list-decimal space-y-2 pl-6 text-slate-700 dark:text-slate-300;
+}
+
+.note-content strong {
+  @apply font-semibold text-slate-900 dark:text-slate-100;
+}
+
+.note-content code {
+  @apply rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[0.9em] text-indigo-700 dark:bg-slate-800 dark:text-indigo-300;
+}
+
+.note-content blockquote {
+  @apply my-4 border-l-4 border-indigo-500 bg-indigo-50/50 py-2.5 px-4 italic text-slate-700 dark:bg-indigo-950/30 dark:text-slate-300;
+}
+
+.note-content .table-wrapper {
+  @apply my-5 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800;
+}
+
+.note-content table {
+  @apply w-full min-w-[480px] border-collapse text-left text-sm;
+}
+
+.note-content thead {
+  @apply bg-slate-100 text-slate-800 dark:bg-slate-800/80 dark:text-slate-100;
+}
+
+.note-content th {
+  @apply border-b border-slate-200 px-4 py-2.5 font-semibold dark:border-slate-700;
+}
+
+.note-content td {
+  @apply border-b border-slate-200/70 px-4 py-2.5 text-slate-700 dark:border-slate-800 dark:text-slate-300;
+}
+
+.note-content tbody tr:last-child td {
+  @apply border-b-0;
+}
+
+.note-content tbody tr:nth-child(even) {
+  @apply bg-slate-50/70 dark:bg-slate-900/40;
+}
+
+/* Callouts */
+.callout {
+  @apply my-5 rounded-xl border-l-4 p-4;
+}
+
+.callout-title {
+  @apply mb-1 text-xs font-bold uppercase tracking-wider;
+}
+
+.callout-body p {
+  @apply my-1 text-sm leading-relaxed sm:text-[0.95em];
+}
+
+.callout-important {
+  @apply border-indigo-600 bg-indigo-50/80 dark:border-indigo-400 dark:bg-indigo-950/40;
+}
+.callout-important .callout-title {
+  @apply text-indigo-700 dark:text-indigo-300;
+}
+
+.callout-tip {
+  @apply border-emerald-600 bg-emerald-50/80 dark:border-emerald-400 dark:bg-emerald-950/40;
+}
+.callout-tip .callout-title {
+  @apply text-emerald-700 dark:text-emerald-300;
+}
+
+.callout-note {
+  @apply border-sky-600 bg-sky-50/80 dark:border-sky-400 dark:bg-sky-950/40;
+}
+.callout-note .callout-title {
+  @apply text-sky-700 dark:text-sky-300;
+}
+
+.callout-warning {
+  @apply border-amber-500 bg-amber-50/80 dark:border-amber-400 dark:bg-amber-950/40;
+}
+.callout-warning .callout-title {
+  @apply text-amber-700 dark:text-amber-300;
+}
+
+/* Clean Print / Save as PDF */
+@media print {
+  header,
+  aside,
+  nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .note-content .table-wrapper {
+    overflow: visible !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .note-content table {
+    min-width: 0 !important;
+    font-size: 11pt !important;
+  }
+
+  .callout {
+    break-inside: avoid;
+    border-color: #334155 !important;
+    background: #f8fafc !important;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}
